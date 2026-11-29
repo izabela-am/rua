@@ -13,7 +13,7 @@ const parser = new XMLParser({
 });
 
 /**
- * Parses an RFC 7489 aggregate report. Input is XML text or bytes, never an
+ * Parses an RFC 9990 or legacy RFC 7489 aggregate report. Input is XML text or bytes, never an
  * archive; call decompress first. No I/O. Throws ReportError on anything that
  * is not a well-formed aggregate report.
  */
@@ -49,9 +49,14 @@ export function parseAggregateReport(xml: string | Uint8Array, limits: Partial<L
       domain: str(pp.domain, "policy_published.domain").toLowerCase(),
       p: policy(pp.p, "p"),
       sp: pp.sp ? policy(pp.sp, "sp") : undefined,
+      ...(pp.np ? { np: policy(pp.np, "np") } : {}),
       pct: pp.pct === undefined || pp.pct === "" ? 100 : int(pp.pct, "pct"),
       adkim: pp.adkim === "s" ? "s" : "r",
       aspf: pp.aspf === "s" ? "s" : "r",
+      ...(pp.testing === "n" || pp.testing === "y" ? { testing: pp.testing } : {}),
+      ...(pp.discovery_method === "psl" || pp.discovery_method === "treewalk"
+        ? { discoveryMethod: pp.discovery_method }
+        : {}),
     },
     records: rows.map(toRecord),
   };
@@ -65,17 +70,20 @@ type Feedback = {
     report_id?: Text;
     date_range?: { begin?: Text; end?: Text };
   };
-  policy_published?: { domain?: Text; p?: Text; sp?: Text; pct?: Text; adkim?: Text; aspf?: Text };
+  policy_published?: {
+    domain?: Text; p?: Text; sp?: Text; np?: Text; pct?: Text; adkim?: Text; aspf?: Text;
+    testing?: Text; discovery_method?: Text;
+  };
   record?: Array<{
     row?: {
       source_ip?: Text;
       count?: Text;
-      policy_evaluated?: { disposition?: Text; dkim?: Text[]; spf?: Text[] };
+      policy_evaluated?: { disposition?: Text; dkim?: Text[]; spf?: Text[]; reason?: Array<{ type?: Text; comment?: Text }> };
     };
     identifiers?: { header_from?: Text; envelope_from?: Text };
     auth_results?: {
       dkim?: Array<{ domain?: Text; selector?: Text; result?: Text }>;
-      spf?: Array<{ domain?: Text; result?: Text }>;
+      spf?: Array<{ domain?: Text; result?: Text; scope?: Text }>;
     };
   }>;
 };
@@ -95,17 +103,24 @@ function toRecord(r: NonNullable<Feedback["record"]>[number], i: number): Aggreg
       type: "spf" as const,
       domain: (s.domain ?? "").toLowerCase(),
       result: (s.result ?? "none").toLowerCase(),
+      ...(s.scope ? { scope: s.scope.toLowerCase() } : {}),
     })),
   ];
+  const policyOverrideReasons = (pe.reason ?? []).map((reason) => ({
+    type: str(reason?.type, `record[${i}].reason.type`),
+    ...(typeof reason.comment === "string" ? { comment: reason.comment } : {}),
+  }));
+  const disposition = typeof pe.disposition === "string" ? pe.disposition.toLowerCase() : undefined;
   return {
     sourceIp: ip(str(row.source_ip, `record[${i}].source_ip`)),
     count: int(row.count, `record[${i}].count`),
-    disposition: policy(pe.disposition, `record[${i}].disposition`),
+    disposition: disposition === "pass" ? "pass" : policy(pe.disposition, `record[${i}].disposition`),
     dkim: passFail(pe.dkim?.[0]),
     spf: passFail(pe.spf?.[0]),
     headerFrom: str(ids.header_from, `record[${i}].header_from`).toLowerCase(),
-    ...(ids.envelope_from ? { envelopeFrom: ids.envelope_from.toLowerCase() } : {}),
+    ...(typeof ids.envelope_from === "string" ? { envelopeFrom: ids.envelope_from.toLowerCase() } : {}),
     authResults: auth,
+    ...(policyOverrideReasons.length ? { policyOverrideReasons } : {}),
   };
 }
 

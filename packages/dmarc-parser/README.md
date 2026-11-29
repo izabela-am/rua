@@ -1,6 +1,6 @@
 # @rua/dmarc-parser
 
-Parses DMARC aggregate (RUA) reports as defined in RFC 7489 appendix C. No I/O, no dependencies on the rest of Rua.
+Parses RFC 9990 and legacy RFC 7489 DMARC aggregate reports. No I/O, no dependencies on the rest of Rua.
 
 ```ts
 import { decompress, parseAggregateReport, ReportError } from "@rua/dmarc-parser";

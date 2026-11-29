@@ -14,13 +14,14 @@ type Alert = {
 const KINDS: Record<string, { text: string; tone: "red" | "amber" | "green" | "blue" | "zinc" }> = {
   spoofing_source: { text: "Spoofing", tone: "red" },
   new_source: { text: "New source", tone: "blue" },
-  policy_ready: { text: "Policy ready", tone: "green" },
+  policy_ready: { text: "Previous policy estimate", tone: "zinc" },
   ownership_lost: { text: "Ownership lost", tone: "red" },
   audit_finding: { text: "DNS finding", tone: "amber" },
 };
 
 function summary(a: Alert) {
   const p = a.payload;
+  if (a.kind === "policy_ready") return `p=${p.recommended} · Delivery under enforcement unverified`;
   if (p.ip) return [p.provider, p.ptr, p.ip].filter(Boolean).join(" · ") + (p.messages ? ` · ${p.messages} msgs` : "");
   return String(p.message ?? p.recommended ?? "");
 }

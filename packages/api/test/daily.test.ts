@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { auditDomain, checkOwnership, expireRaw } from "../src/daily.js";
-import { domains, reports } from "../src/db/schema.js";
+import { domains, reportRecords, reports } from "../src/db/schema.js";
 import type { Deps } from "../src/deps.js";
 import { ingestStored, storeAttachment } from "../src/ingest.js";
 import { classifySource, distinctSourceIps } from "../src/intel/sources.js";
@@ -20,10 +20,10 @@ beforeAll(async () => {
 });
 afterAll(() => db.close());
 
-async function domainWithReport(name: string) {
+async function domainWithReport(name: string, filename = "google.xml") {
   const me = newAccount();
   const domain = await verifiedDomainFor(client, deps, me, name);
-  mail.byEmail[`em_${name}`] = new TextEncoder().encode(new TextDecoder().decode(fixture("google.xml")).replaceAll("example.com", name));
+  mail.byEmail[`em_${name}`] = new TextEncoder().encode(new TextDecoder().decode(fixture(filename)).replaceAll("example.com", name));
   const key = await storeAttachment(deps, { domainId: domain.id, emailId: `em_${name}` });
   const r = await ingestStored(deps, { domainId: domain.id, accountId: me, key: key! });
   if (r.duplicate) throw new Error();
@@ -31,22 +31,97 @@ async function domainWithReport(name: string) {
     await classifySource(deps, { domainId: domain.id, accountId: me }, ip, FIXTURE_NOW);
   }
   const [row] = await db.workerDb.select().from(domains).where(eq(domains.id, domain.id));
-  return { me, domain, row: row! };
+  return { me, domain, row: row!, reportId: r.reportId };
 }
 
-test("readiness reflects classified volume", async () => {
+test("readiness reflects receiver alignment flags and unknown failures", async () => {
   const { me, domain } = await domainWithReport("ready.test");
   const res = await client.call(me, "GET", `/api/domains/${domain.id}/readiness`);
   expect(res.status).toBe(200);
   expect(res.body).toMatchObject({
     published: "none",
-    // 412 of 419 messages aligned: 98.3%, below the quarantine bar.
-    recommended: "none",
-    volume: { total: 419, aligned: 412, knownForwarder: 0, unknown: 7 },
-    blockers: [{ ip: "45.33.12.9", messages: 7 }],
+    status: "insufficient_evidence",
+    reporters: ["google.com"],
+    volume: { total: 419, aligned: 412, failingBoth: 7 },
+    blockers: [{ ip: "45.33.12.9", classification: "unknown", failingBoth: 7 }],
+    record: null,
   });
-  expect(res.body.survival.quarantine).toBeCloseTo(412 / 419);
-  expect(res.body.record).toBe(`v=DMARC1; p=none; pct=100; rua=mailto:${domain.rua}; adkim=r; aspf=r`);
+  expect(res.body).not.toHaveProperty("survival");
+  expect(res.body).not.toHaveProperty("recommended");
+});
+
+test("the mixed Google source retains all three failures and their report evidence", async () => {
+  const { me, domain, row, reportId } = await domainWithReport("mixed.test", "google-mixed.xml");
+  const res = await client.call(me, "GET", `/api/domains/${domain.id}/readiness`);
+  expect(res.status).toBe(200);
+  expect(res.body).toMatchObject({
+    published: "quarantine",
+    status: "insufficient_evidence",
+    volume: { total: 10, aligned: 7, failingBoth: 3 },
+    blockers: [{ ip: "209.85.220.41", classification: "known_forwarder", failingBoth: 3 }],
+    record: null,
+  });
+  const list = await client.call(me, "GET", `/api/domains/${domain.id}/reports`);
+  expect(list.body.reports[0]).toMatchObject({
+    messages: 10,
+    policyPublished: { domain: "mixed.test", p: "quarantine", np: "none", testing: "n", discoveryMethod: "treewalk" },
+  });
+  const records = await client.call(me, "GET", `/api/reports/${reportId}/records`);
+  expect(records.body.records).toMatchObject([
+    { count: 7, disposition: "pass", dkimAligned: true, spfAligned: false, policyOverrideReasons: [] },
+    {
+      count: 3,
+      disposition: "none",
+      dkimAligned: false,
+      spfAligned: false,
+      authResults: [{ type: "dkim", result: "fail" }, { type: "spf", result: "pass", scope: "mfrom" }],
+      policyOverrideReasons: [{ type: "trusted_forwarder", comment: "Receiver override in this synthetic fixture" }],
+    },
+  ]);
+  const result = await auditDomain(deps, row, REPORTS_DOMAIN, FIXTURE_NOW);
+  expect(result.alerts).toEqual([]);
+});
+
+test("readiness excludes reports outside the window and counts rows stored before override capture", async () => {
+  const me = newAccount();
+  const domain = await verifiedDomainFor(client, deps, me, "window.test");
+  const path = `/api/domains/${domain.id}/readiness`;
+  const window = { from: "2025-10-12T12:00:00.000Z", to: FIXTURE_NOW.toISOString() };
+  const empty = await client.call(me, "GET", path);
+  expect(empty.body).toMatchObject({
+    published: null,
+    status: "insufficient_evidence",
+    window,
+    reporters: [],
+    volume: { total: 0, aligned: 0, failingBoth: 0 },
+    blockers: [],
+    record: null,
+  });
+
+  for (const [reporterOrg, end, count] of [
+    ["old", "2025-10-12T11:59:59.999Z", 20],
+    ["inside", window.from, 2],
+    ["inside", window.to, 3],
+    ["future", "2025-11-11T12:00:00.001Z", 30],
+  ] as const) {
+    const endAt = new Date(end);
+    const [report] = await db.workerDb.insert(reports).values({
+      domainId: domain.id, accountId: me, reporterOrg, reportId: end, beginAt: endAt, endAt,
+      policyPublished: { p: reporterOrg === "future" ? "reject" : "none", pct: 100, adkim: "r", aspf: "r" },
+    }).returning({ id: reports.id });
+    await db.workerDb.insert(reportRecords).values({
+      reportId: report!.id, accountId: me, sourceIp: "192.0.2.10", count, disposition: "none",
+      dkimAligned: false, spfAligned: true, headerFrom: domain.name, authResults: [],
+    });
+  }
+
+  expect((await client.call(me, "GET", path)).body).toMatchObject({
+    published: "none",
+    window,
+    reporters: ["inside"],
+    volume: { total: 5, aligned: 5, failingBoth: 0 },
+    blockers: [],
+  });
 });
 
 test("the first audit is a baseline; later new findings raise alerts", async () => {
@@ -80,24 +155,20 @@ test("a domain whose TXT disappears loses verification and its data", async () =
   expect((await client.call(me, "GET", `/api/domains/${domain.id}/reports`)).status).toBe(403);
 });
 
-test("a policy recommendation stricter than published raises policy_ready", async () => {
-  const me = newAccount();
-  const domain = await verifiedDomainFor(client, deps, me, "clean.test");
-  // One source, every message aligned.
-  const xml = new TextDecoder()
-    .decode(fixture("yahoo.xml"))
-    .replaceAll("example.com", "clean.test");
-  mail.byEmail.em_clean = new TextEncoder().encode(xml);
-  const key = await storeAttachment(deps, { domainId: domain.id, emailId: "em_clean" });
-  const rep = await ingestStored(deps, { domainId: domain.id, accountId: me, key: key! });
-  if (rep.duplicate) throw new Error();
-  await classifySource(deps, { domainId: domain.id, accountId: me }, "198.2.180.5", FIXTURE_NOW);
-  const [row] = await db.workerDb.select().from(domains).where(eq(domains.id, domain.id));
-  const result = await auditDomain(deps, row!, REPORTS_DOMAIN, FIXTURE_NOW);
-  expect(result.alerts.find((a) => a.kind === "policy_ready")).toMatchObject({
-    dedupKey: "policy_ready:reject",
-    payload: { published: "none", recommended: "reject" },
+test("an all-aligned report has insufficient evidence and raises no policy-ready alert", async () => {
+  const { me, domain, row } = await domainWithReport("clean.test", "yahoo.xml");
+  const res = await client.call(me, "GET", `/api/domains/${domain.id}/readiness`);
+  expect(res.body).toMatchObject({
+    published: "none",
+    status: "insufficient_evidence",
+    volume: { failingBoth: 0 },
+    blockers: [],
+    record: null,
   });
+  expect(res.body.volume.aligned).toBeGreaterThan(0);
+  expect(res.body.volume.aligned).toBe(res.body.volume.total);
+  const result = await auditDomain(deps, row, REPORTS_DOMAIN, FIXTURE_NOW);
+  expect(result.alerts).toEqual([]);
 });
 
 test("raw objects expire after 30 days; parsed rows stay", async () => {

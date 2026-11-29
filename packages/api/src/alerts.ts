@@ -73,7 +73,7 @@ export function describe(kind: AlertKind, domain: string, p: Record<string, unkn
     case "spoofing_source":
       return `Possible spoofing of ${domain}: ${who} fails SPF and DKIM`;
     case "policy_ready":
-      return `${domain} is ready for p=${p.recommended}`;
+      return `Previous policy estimate for ${domain} was p=${p.recommended}. Delivery under enforcement is unverified.`;
     case "ownership_lost":
       return `Ownership TXT record for ${domain} is gone`;
     case "audit_finding":

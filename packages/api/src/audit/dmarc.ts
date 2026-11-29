@@ -66,8 +66,8 @@ export async function auditDmarc(resolver: Resolver, name: string, ctx: DmarcCon
     findings.push({
       code: "dmarc_p_none",
       severity: "medium",
-      message: "p=none monitors but does not protect: receivers deliver spoofed mail.",
-      fix: "Check the readiness card, then move to p=quarantine.",
+      message: "p=none requests monitoring for messages that fail DMARC.",
+      fix: "Use the readiness card to investigate alignment failures and verify delivery before changing policy.",
     });
   }
   const pct = tags.pct === undefined ? 100 : Number(tags.pct);

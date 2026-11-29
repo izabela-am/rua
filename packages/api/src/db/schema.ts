@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigint, boolean, customType, date, inet, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
-import type { AuthResult } from "@rua/dmarc-parser";
+import type { AggregateReport, AuthResult, PolicyOverrideReason } from "@rua/dmarc-parser";
 
 const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
   dataType: () => "bytea",
@@ -29,7 +29,8 @@ export const domains = pgTable(
   (t) => [unique().on(t.accountId, t.name)],
 );
 
-export type PolicyPublished = { p: string; sp?: string; pct: number; adkim: string; aspf: string };
+// Reports ingested before the policy domain was retained have no domain field.
+export type PolicyPublished = Omit<AggregateReport["policyPublished"], "domain"> & { domain?: string };
 
 export const reports = pgTable(
   "reports",
@@ -60,6 +61,7 @@ export const reportRecords = pgTable("report_records", {
   headerFrom: text("header_from").notNull(),
   envelopeFrom: text("envelope_from"),
   authResults: jsonb("auth_results").$type<AuthResult[]>().notNull(),
+  policyOverrideReasons: jsonb("policy_override_reasons").$type<PolicyOverrideReason[]>(),
 });
 
 export const ipIntel = pgTable("ip_intel", {

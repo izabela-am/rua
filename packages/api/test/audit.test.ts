@@ -5,45 +5,10 @@ import { auditDmarc, parseDmarc } from "../src/audit/dmarc.js";
 import { findingHistory } from "../src/audit/domain.js";
 import { auditExtras } from "../src/audit/extras.js";
 import { auditSpf, countLookups } from "../src/audit/spf.js";
-import { readiness } from "../src/readiness.js";
 import { fakeResolver } from "./helpers.js";
 
 const NOW = new Date("2025-11-22T12:00:00Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
-
-describe("readiness", () => {
-  const vol = (aligned: number, fwd: number, unknown: number, failing: Array<{ messages: number; lastSeen: Date }> = []) => ({
-    total: aligned + fwd + unknown,
-    aligned,
-    knownForwarder: fwd,
-    unknown,
-    unknownFailing: failing.map((f, i) => ({ ip: `10.0.0.${i}`, classification: "unknown", ...f })),
-  });
-
-  test("no data recommends nothing", () => {
-    expect(readiness(vol(0, 0, 0), NOW)).toEqual({ survival: null, recommended: "none", blockers: [] });
-  });
-
-  test("all legitimate recommends reject", () => {
-    expect(readiness(vol(9_000, 1_000, 0), NOW).recommended).toBe("reject");
-  });
-
-  test("99% recommends quarantine, below that none", () => {
-    expect(readiness(vol(990, 2, 8), NOW).recommended).toBe("quarantine");
-    expect(readiness(vol(980, 0, 20), NOW).recommended).toBe("none");
-  });
-
-  test("a recent unknown failing source blocks reject even at 99.9%", () => {
-    const r = readiness(vol(9_990, 0, 10, [{ messages: 10, lastSeen: daysAgo(3) }]), NOW);
-    expect(r.survival!.reject).toBeCloseTo(0.999);
-    expect(r.recommended).toBe("quarantine");
-    expect(r.blockers).toHaveLength(1);
-  });
-
-  test("an old one does not", () => {
-    expect(readiness(vol(9_990, 0, 10, [{ messages: 10, lastSeen: daysAgo(20) }]), NOW).recommended).toBe("reject");
-  });
-});
 
 describe("SPF", () => {
   // The example from the spec: 3 top-level lookups, Google adds 3 nested, SendGrid adds n.

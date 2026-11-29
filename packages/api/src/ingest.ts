@@ -55,7 +55,6 @@ export async function upsertReport(
       .where(and(eq(domains.id, ev.domainId), eq(domains.accountId, ev.accountId)));
     if (!domain) return { duplicate: true };
 
-    const pp = report.policyPublished;
     const [row] = await tx
       .insert(reports)
       .values({
@@ -65,7 +64,7 @@ export async function upsertReport(
         reportId: report.reporter.reportId,
         beginAt: report.dateRange.begin,
         endAt: report.dateRange.end,
-        policyPublished: { p: pp.p, ...(pp.sp ? { sp: pp.sp } : {}), pct: pp.pct, adkim: pp.adkim, aspf: pp.aspf },
+        policyPublished: report.policyPublished,
         rawObjectKey: ev.key,
       })
       .onConflictDoNothing({ target: [reports.domainId, reports.reporterOrg, reports.reportId] })
@@ -83,8 +82,9 @@ export async function upsertReport(
       headerFrom: r.headerFrom,
       envelopeFrom: r.envelopeFrom ?? null,
       authResults: r.authResults,
+      policyOverrideReasons: r.policyOverrideReasons ?? [],
     }));
-    // Postgres caps bind parameters at 65535; 10 columns per row.
+    // Postgres caps bind parameters at 65535; 11 columns per row.
     for (let i = 0; i < rows.length; i += 5000) {
       await tx.insert(reportRecords).values(rows.slice(i, i + 5000));
     }

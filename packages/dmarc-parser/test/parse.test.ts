@@ -52,6 +52,22 @@ describe("real-shaped reports", () => {
     const report = parseAggregateReport(fixture("amazonses.xml"));
     expect(report.records[1]!.sourceIp).toBe("2a01:111:f400:fe5a::712");
   });
+
+  test("retains legacy sampling overrides alongside reported alignment", () => {
+    const xml = new TextDecoder().decode(fixture("google.xml"))
+      .replace("<p>none</p>", "<p>quarantine</p>")
+      .replace("<pct>100</pct>", "<pct>40</pct>")
+      .replace("<dkim>fail</dkim>\n        <spf>fail</spf>",
+        "$&\n        <reason><type>sampled_out</type></reason>\n        <reason><type>local_policy</type><comment>Legacy receiver note</comment></reason>");
+    const report = parseAggregateReport(xml);
+    expect(report.policyPublished).toMatchObject({ p: "quarantine", pct: 40 });
+    expect(report.records[2]).toMatchObject({
+      disposition: "none",
+      dkim: "fail",
+      spf: "fail",
+      policyOverrideReasons: [{ type: "sampled_out" }, { type: "local_policy", comment: "Legacy receiver note" }],
+    });
+  });
 });
 
 describe("hostile input", () => {

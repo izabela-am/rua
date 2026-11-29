@@ -1,6 +1,6 @@
 # Rua
 
-Rua receives DMARC aggregate reports for a tenant's domains, classifies every sending source, tells the tenant when a new or spoofing source appears, and says when the domain is safe to move to `p=quarantine` or `p=reject`. Tenants who send through Resend can connect their Resend webhooks so bounce and complaint rates sit next to the DMARC data. The name is the DMARC tag that makes reports flow: `rua=`.
+Rua receives DMARC aggregate reports for a tenant's domains, classifies every sending source, tells the tenant when a new or spoofing source appears, and shows the evidence available for assessing `p=quarantine` or `p=reject`. Tenants who send through Resend can connect their Resend webhooks so bounce and complaint rates sit next to the DMARC data. The name is the DMARC tag that makes reports flow: `rua=`.
 
 This is a side project for one operator with a handful of tenants. Every hosted dependency runs on a free tier. The design is multi-tenant end to end because that is the part worth showing.
 
@@ -10,7 +10,7 @@ A domain owner publishes `v=DMARC1; p=none; rua=mailto:...` and receives a gzipp
 
 ## Solution
 
-Rua gives each domain a unique report address. Resend receives the mail and calls a webhook. The API stores the raw report and emits an Inngest event. Inngest functions parse the report, enrich every source IP, classify it, raise alerts, and run a daily audit of the domain's DNS records. A React dashboard shows sources, alignment over time, alerts, bounce and complaint rates, and a policy recommendation with the exact record to publish.
+Rua gives each domain a unique report address. Resend receives the mail and calls a webhook. The API stores the raw report and emits an Inngest event. Inngest functions parse the report, enrich every source IP, classify it, raise alerts, and run a daily audit of the domain's DNS records. A React dashboard shows sources, alignment over time, alerts, bounce and complaint rates, and the evidence for a policy change.
 
 ```mermaid [Services and who owns what]
 flowchart LR
@@ -34,7 +34,7 @@ Inngest Cloud calls back into the same Render web service, so the worker is the 
 - A tenant signs in with a magic link, adds a domain, proves ownership with a TXT record, and sees reports within 48 hours of publishing the RUA address.
 - Every source IP in every report is classified as aligned sender, known forwarder, or unknown, with PTR, ASN and provider shown.
 - A tenant is told, by email and optionally by signed webhook, the first time a new source or a spoofing source appears.
-- The dashboard states whether the domain is ready for `p=quarantine` or `p=reject` and shows the record to publish.
+- The dashboard shows the last reported policy, observed alignment, and failures to investigate. A stricter policy recommendation and its draft record require independent evidence for the domain and mail paths covered by the recommendation.
 - A daily audit grades SPF, DMARC, DKIM, MTA-STS, TLS-RPT and BIMI and keeps a history of findings.
 - Tenant data is isolated by Postgres row-level security, proven by tests.
 - Reports are treated as hostile input: size, decompression, XML entity and time limits are enforced and tested.
@@ -626,18 +626,21 @@ export function decrypt(blob: Uint8Array, keyId: string): string;
 
 **Today**
 
-The tenant sees sources and alerts but still has to decide by hand whether `p=reject` is safe, and nothing tells them their SPF record has eleven lookups.
+The tenant sees sources and alerts but still has to work out how an enforcement policy would affect critical mail, and nothing tells them their SPF record has eleven lookups.
 
 **Proposed**
 
-The Overview tab shows the current published policy, the policy Rua recommends, the share of 30-day volume that would survive each policy, and the record to copy. Below it, a Records card lists findings from this morning's audit with severity and a fix, and a history of when each finding appeared and cleared. Once a day Rua also re-checks the ownership TXT and marks a domain unverified if it disappears.
+The Overview tab shows the policy from the latest report, the reporting window and receivers, and how many reported messages passed alignment or failed both checks. It shows the failed counts by source, including sources labeled as forwarders. Report counts describe receiver observations. A readiness verdict covers only the domain, streams, paths, receivers, and policy settings verified by an independent review. The review uses evidence collected outside Rua.
+
+Below it, a Records card lists findings from this morning's audit with severity and a fix, and a history of when each finding appeared and cleared. Once a day Rua also re-checks the ownership TXT and marks a domain unverified if it disappears.
 
 ```ts
 GET /api/domains/:id/readiness
-// 200 { published: "none", recommended: "quarantine",
-//        survival: { quarantine: 0.998, reject: 0.991 },
-//        blockers: [{ ip: "45.33.12.9", classification: "unknown", messages: 93, lastSeen }],
-//        record: "v=DMARC1; p=quarantine; pct=100; rua=mailto:d-7f3k9a2mq4xz@reports.<yourdomain>; adkim=r; aspf=r" }
+// 200 { published: "none", status: "insufficient_evidence",
+//        window: { from, to }, reporters: ["google.com"],
+//        volume: { total: 10, aligned: 7, failingBoth: 3 },
+//        blockers: [{ ip: "192.0.2.10", classification: "known_forwarder", failingBoth: 3 }],
+//        evidenceGaps: ["Sender authorization and delivery are unverified"], record: null }
 
 GET /api/domains/:id/audit
 // 200 { takenAt, findings: [{ code: "spf_lookup_limit", severity: "high",
@@ -645,23 +648,13 @@ GET /api/domains/:id/audit
 //        fix: "Remove or flatten one include. Current chain: include:_spf.google.com (4), include:sendgrid.net (3), ..." }] }
 ```
 
-Readiness is a pure function of 30 days of classified volume. Thresholds are constants in one file.
+**Readiness acceptance criteria**
 
-```ts
-export function readiness(volume: ClassifiedVolume): Readiness {
-  const legit = volume.aligned + volume.knownForwarder;
-  const survival = {
-    quarantine: legit / volume.total,
-    reject: legit / volume.total,            // same share; reject is gated harder below
-  };
-  const recentUnknownFail = volume.unknownFailing.some((s) => s.lastSeen > daysAgo(14));
-  const recommended =
-    survival.reject >= 0.995 && !recentUnknownFail ? "reject" :
-    survival.quarantine >= 0.99 ? "quarantine" : "none";
-  return { survival, recommended, blockers: volume.unknownFailing };
-}
-// [!note recentUnknownFail] An unknown source that fails both checks in the last two weeks blocks reject even at 99.9%. It is either spoofing to stop, or a legitimate sender to authenticate first.
-```
+1. For a fixed assessment time, select reports whose end times fall within the preceding 30 days, through that time. Count each report once and sum its row counts. A row contributes to aligned volume when the receiver reports an aligned pass for either DKIM or SPF. Count dual failures for every source label. The seven-aligned, three-failed Google Workspace case shows `10` total, `7` aligned and `3` failed even when the IP is labeled `known_forwarder`. With aggregate data alone, both this case and an all-aligned window yield **Insufficient evidence**, an absent draft record, and no policy-ready alert. An empty window shows no data and the same verdict.
+2. Reparse the original attachments with `parsedmarc --offline` and reconcile SQL counts against Rua by policy domain, reporter, report ID, reporting window, source IP, `header_from`, evaluated alignment and disposition. Test both RFC 9990 and legacy RFC 7489 reports, including an RFC 9990 `pass` disposition and a legacy `sampled_out` override. Check raw authentication and override reasons against the original XML and verify the effective policy with time-matched DNS where policy changed or reports disagree. Report coverage gaps, unsupported reports and unresolved count differences as evidence gaps.
+3. Before evaluating the candidate policy, record the target domain and effective policy settings, authorized streams, direct and forwarded paths in use, receivers, and required mailbox destination and delivery deadline. For each failed group, use the sender inventory and timestamped SMTP logs, time-matched DNS answers, and received `.eml` samples or receiver logs to establish whether the group contains authorized mail and how that mail was handled. Record unknown attribution and missing outcomes explicitly. Verify receiver disposition from receiver evidence and delivery from mailbox evidence or receiver delivery logs. A shared provider label, raw authentication pass, policy override, or SMTP acceptance alone leaves the corresponding authorization or delivery question open.
+4. **Quarantine** requires reconciled counts, an explanation for failures that could affect the scoped critical streams, and observed delivery to their required destinations on each in-scope path under the effective `p=quarantine` policy. **Reject** requires the same evidence under effective `p=reject`, with DMARC passing through a valid aligned DKIM signature on every in-scope critical path. A result based on one stream or receiver applies only to that stream or receiver. Missing path coverage, unresolved failures or missing policy or delivery evidence yields **Insufficient evidence** for that policy. Observed delivery failures also block the recommendation and appear in the findings.
+5. Freeze the scoped verdict and expected path outcomes before opening a separate set of receiver outcomes collected under the same known candidate policy. Verify the received message or SMTP rejection, any reported override, and, for delivered mail, the actual destination and delivery time for each held-out sample. A missing or contradictory outcome leaves the recommendation unverified. A domain-level recommendation, draft record and policy-ready alert require coverage of all critical mail paths affected by the proposed DNS change. Check the draft's policy and alignment settings against the reviewed DNS configuration and verify the domain's Rua reporting address.
 
 The audit runs as one Inngest cron per day with one step per domain, so a slow resolver for one tenant does not delay another.
 

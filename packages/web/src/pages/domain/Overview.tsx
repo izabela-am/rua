@@ -1,15 +1,16 @@
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Badge, Card, Copy, ErrorText } from "../../components/ui";
-import { fmtDate, fmtNum, fmtPct } from "../../lib/format";
+import { Badge, Card, ErrorText } from "../../components/ui";
+import { fmtDate, fmtDateTime, fmtNum } from "../../lib/format";
 import { useApi } from "../../lib/useApi";
 
 type Readiness = {
   published: string | null;
-  recommended: "none" | "quarantine" | "reject";
-  survival: { quarantine: number; reject: number } | null;
-  volume: { total: number; aligned: number; knownForwarder: number; unknown: number };
-  blockers: Array<{ ip: string; messages: number; lastSeen: string }>;
-  record: string;
+  status: "insufficient_evidence";
+  window: { from: string; to: string };
+  reporters: string[];
+  volume: { total: number; aligned: number; failingBoth: number };
+  blockers: Array<{ ip: string; classification: string; failingBoth: number }>;
+  evidenceGaps: string[];
 };
 
 type Finding = { code: string; severity: "high" | "medium" | "low" | "info"; message: string; fix: string; selector?: string };
@@ -21,7 +22,11 @@ type Audit = {
 type DeliveryDay = { day: string; delivered: number; bounced: number; complained: number };
 
 const SEVERITY = { high: "red", medium: "amber", low: "zinc", info: "blue" } as const;
-const POLICY_TONE = { none: "amber", quarantine: "blue", reject: "green" } as const;
+const SOURCE_LABEL: Record<string, string> = {
+  aligned_sender: "Aligned sender",
+  known_forwarder: "Known forwarder",
+  unknown: "Unknown source",
+};
 
 export function Overview({ domainId }: { domainId: string }) {
   const r = useApi<Readiness>(`/domains/${domainId}/readiness`);
@@ -30,42 +35,36 @@ export function Overview({ domainId }: { domainId: string }) {
 
   return (
     <div className="space-y-4">
-      <Card title="Policy readiness, last 30 days">
+      <Card title="Policy readiness">
         <ErrorText error={r.error} />
         {r.data && (
           <div className="space-y-3 text-sm">
             <div className="flex flex-wrap items-center gap-4">
-              <span>
-                Published: <Badge tone={POLICY_TONE[(r.data.published ?? "none") as keyof typeof POLICY_TONE] ?? "zinc"}>p={r.data.published ?? "unknown"}</Badge>
-              </span>
-              <span>
-                Recommended: <Badge tone={POLICY_TONE[r.data.recommended]}>p={r.data.recommended}</Badge>
-              </span>
-              {r.data.survival && (
-                <span className="text-zinc-600">
-                  {fmtPct(r.data.survival.quarantine, 2)} of {fmtNum(r.data.volume.total)} messages come from aligned senders or known
-                  forwarders and would survive enforcement.
-                </span>
-              )}
+              {r.data.status === "insufficient_evidence" && <Badge tone="amber">Insufficient evidence</Badge>}
+              <span>Last reported policy {r.data.published ? `p=${r.data.published}` : "unknown"}</span>
             </div>
-            {!r.data.survival && <p className="text-zinc-500">No report data in the last 30 days.</p>}
+            <p className="text-zinc-500">
+              Reports ending between {fmtDateTime(r.data.window.from)} and {fmtDateTime(r.data.window.to)}
+            </p>
+            {r.data.reporters.length > 0 && <p>Reporters · {r.data.reporters.join(", ")}</p>}
+            {r.data.volume.total > 0 && (
+              <p className="tabular-nums">
+                {fmtNum(r.data.volume.total)} reported · {fmtNum(r.data.volume.aligned)} aligned · {fmtNum(r.data.volume.failingBoth)} failed both
+              </p>
+            )}
+            <p className="text-zinc-600">{r.data.evidenceGaps.join(" ")}</p>
             {r.data.blockers.length > 0 && (
-              <div>
-                <p className="mb-1 font-medium">Unknown sources failing SPF and DKIM</p>
-                <ul className="text-xs">
-                  {r.data.blockers.slice(0, 10).map((b) => (
-                    <li key={b.ip} className="font-mono">
-                      {b.ip} · {fmtNum(b.messages)} msgs · last seen {fmtDate(b.lastSeen)}
+              <details>
+                <summary className="cursor-pointer font-medium">Messages failing both DKIM and SPF alignment by source</summary>
+                <ul className="mt-1 text-xs">
+                  {r.data.blockers.map((b) => (
+                    <li key={b.ip}>
+                      <span className="font-mono">{b.ip}</span> · {SOURCE_LABEL[b.classification] ?? b.classification} · {fmtNum(b.failingBoth)} failed
                     </li>
                   ))}
                 </ul>
-                <p className="mt-1 text-xs text-zinc-500">Stop them if they are spoofing, or authenticate them if they are yours.</p>
-              </div>
+              </details>
             )}
-            <div>
-              <p className="mb-1 font-medium">Record to publish at _dmarc</p>
-              <Copy value={r.data.record} />
-            </div>
           </div>
         )}
       </Card>

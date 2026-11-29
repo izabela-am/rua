@@ -82,6 +82,7 @@ export function reportRoutes(deps: Deps) {
           headerFrom: reportRecords.headerFrom,
           envelopeFrom: reportRecords.envelopeFrom,
           authResults: reportRecords.authResults,
+          policyOverrideReasons: reportRecords.policyOverrideReasons,
         })
         .from(reportRecords)
         .where(eq(reportRecords.reportId, id))

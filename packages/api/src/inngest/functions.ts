@@ -99,6 +99,8 @@ export function createFunctions(deps: FunctionDeps) {
   const raiseAlert = inngest.createFunction(
     { id: "raise-alert", retries: 5, triggers: [events.alertRaise] },
     async ({ event, step }) => {
+      // A policy alert may have been queued by the previous aggregate-only heuristic.
+      if (event.data.kind === "policy_ready") return { skipped: "unverified_policy" };
       const alertId = await step.run("store", () => storeAlert(deps.workerDb, event.data));
       if (!alertId) return { duplicate: true };
       const email = await step.run("email", () => emailAlert(deps, alertId));

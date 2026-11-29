@@ -10,7 +10,7 @@ type Report = {
   beginAt: string;
   endAt: string;
   messages: number;
-  policyPublished: { p: string; pct: number };
+  policyPublished: { p: string; pct: number; testing?: "n" | "y" };
 };
 
 type Record = {
@@ -21,6 +21,7 @@ type Record = {
   spfAligned: boolean;
   headerFrom: string;
   envelopeFrom: string | null;
+  policyOverrideReasons: Array<{ type: string; comment?: string }> | null;
 };
 
 export function Reports({ domainId }: { domainId: string }) {
@@ -63,6 +64,7 @@ function ReportRow({ report, open, onToggle }: { report: Report; open: boolean; 
         <td>
           p={report.policyPublished.p}
           {report.policyPublished.pct !== 100 && ` pct=${report.policyPublished.pct}`}
+          {report.policyPublished.testing === "y" && " · Testing mode"}
         </td>
         <td className="text-right tabular-nums">{fmtNum(report.messages)}</td>
       </tr>
@@ -90,8 +92,8 @@ function Records({ reportId }: { reportId: string }) {
             <th>Source IP</th>
             <th className="text-right">Count</th>
             <th>Disposition</th>
-            <th>DKIM</th>
-            <th>SPF</th>
+            <th>DKIM alignment</th>
+            <th>SPF alignment</th>
             <th>Envelope from</th>
           </tr>
         </thead>
@@ -100,7 +102,14 @@ function Records({ reportId }: { reportId: string }) {
             <tr key={i} className="border-t border-zinc-200">
               <td className="py-1 font-mono">{r.sourceIp}</td>
               <td className="text-right tabular-nums">{fmtNum(r.count)}</td>
-              <td>{r.disposition}</td>
+              <td>
+                {r.disposition}
+                {r.policyOverrideReasons?.map((reason, index) => (
+                  <div key={index} className="text-zinc-500">
+                    {reason.type.replaceAll("_", " ")}{reason.comment && ` · ${reason.comment}`}
+                  </div>
+                ))}
+              </td>
               <td>{pass(r.dkimAligned)}</td>
               <td>{pass(r.spfAligned)}</td>
               <td className="text-zinc-500">{r.envelopeFrom ?? "—"}</td>

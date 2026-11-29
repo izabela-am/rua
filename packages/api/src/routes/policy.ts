@@ -5,7 +5,7 @@ import { findingHistory } from "../audit/domain.js";
 import { recordSnapshots } from "../db/schema.js";
 import { withTenant } from "../db/tenant.js";
 import type { Deps } from "../deps.js";
-import { classifiedVolume, publishedPolicy, readiness, recordFor } from "../readiness.js";
+import { reportReadiness } from "../readiness.js";
 import { fail, verifiedDomain } from "./reports.js";
 
 export function policyRoutes(deps: Deps) {
@@ -15,19 +15,7 @@ export function policyRoutes(deps: Deps) {
     withTenant(deps.appDb, c.var.accountId, async (tx) => {
       const d = await verifiedDomain(tx, c.req.param("id"));
       if (!d.ok) return fail(c, d);
-      const now = deps.now();
-      const volume = await classifiedVolume(tx, d.domain.id, now);
-      const published = await publishedPolicy(tx, d.domain.id);
-      const r = readiness(volume, now);
-      const rua = `${d.domain.ruaLocalPart}@${deps.reportsDomain}`;
-      return c.json({
-        published: published?.p ?? null,
-        recommended: r.recommended,
-        survival: r.survival,
-        volume: { total: volume.total, aligned: volume.aligned, knownForwarder: volume.knownForwarder, unknown: volume.unknown },
-        blockers: r.blockers,
-        record: recordFor(r.recommended, rua, published),
-      });
+      return c.json(await reportReadiness(tx, d.domain.id, deps.now()));
     }),
   );
 

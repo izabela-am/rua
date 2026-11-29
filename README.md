@@ -1,6 +1,6 @@
 # Rua
 
-DMARC aggregate report pipeline and sender reputation dashboard. Rua gives each domain a unique report address, parses the reports receivers send there, labels every sending IP, alerts on new and spoofing sources, audits the domain's mail DNS records daily, and says when it is safe to move to `p=quarantine` or `p=reject`. Tenants who send through Resend can connect their Resend webhooks to see bounce and complaint rates next to the DMARC data. Other vendors support for this feature will be added soon
+DMARC aggregate report pipeline and sender reputation dashboard. Rua gives each domain a unique report address, parses the reports receivers send there, labels every sending IP, alerts on new and spoofing sources, audits the domain's mail DNS records daily, and shows observed alignment and evidence gaps for evaluating `p=quarantine` or `p=reject`. Tenants who send through Resend can connect their Resend webhooks to see bounce and complaint rates next to the DMARC data. Other vendors support for this feature will be added soon
 
 The design is in `specs/rua.md` (view it with `pnpm spec`).
 
@@ -8,7 +8,7 @@ The design is in `specs/rua.md` (view it with `pnpm spec`).
 
 | Path | What it holds |
 | --- | --- |
-| `packages/dmarc-parser` | `@rua/dmarc-parser`: decompress and parse RFC 7489 aggregate reports under size, archive and XML limits. No I/O. |
+| `packages/dmarc-parser` | `@rua/dmarc-parser`: decompress and parse RFC 9990 and legacy RFC 7489 aggregate reports under size, archive and XML limits. No I/O. |
 | `packages/api` | `@rua/api`: Hono app serving the REST API, the Resend webhooks, the Inngest functions and the built dashboard. |
 | `packages/api/migrations` | SQL migrations, including the roles and row-level security policies. |
 | `packages/api/data` | Bundled ASN sample and the curated provider map. |

@@ -6,7 +6,6 @@ import type { Db } from "./db/client.js";
 import { domains, reports } from "./db/schema.js";
 import type { Resolver } from "./lib/dns.js";
 import type { RawStore } from "./lib/storage.js";
-import { classifiedVolume, publishedPolicy, readiness, stricter, type Policy } from "./readiness.js";
 import { txtMatches } from "./routes/domains.js";
 
 export const RAW_RETENTION_DAYS = 30;
@@ -35,7 +34,7 @@ export async function checkOwnership(deps: { workerDb: Db; resolver: Resolver },
   return { verified: false as const, alert };
 }
 
-/** Audits one domain, stores a snapshot, and returns alerts for new findings and a newly reachable policy. */
+/** Audits one domain, stores a snapshot, and returns alerts for new findings. */
 export async function auditDomain(deps: AuditDeps, d: DomainRow, reportsDomain: string, now: Date) {
   const rua = `${d.ruaLocalPart}@${reportsDomain}`;
   const audit = await runAudit(deps, { id: d.id, name: d.name, rua }, now);
@@ -55,18 +54,6 @@ export async function auditDomain(deps: AuditDeps, d: DomainRow, reportsDomain: 
     }
   }
 
-  const published = await publishedPolicy(deps.workerDb, d.id);
-  const r = readiness(await classifiedVolume(deps.workerDb, d.id, now), now);
-  const current = (published?.p ?? "none") as Policy;
-  if (stricter(r.recommended, current)) {
-    alerts.push({
-      domainId: d.id,
-      accountId: d.accountId,
-      kind: "policy_ready",
-      dedupKey: `policy_ready:${r.recommended}`,
-      payload: { published: current, recommended: r.recommended, survival: r.survival },
-    });
-  }
   return { snapshotId, findings: audit.findings.length, alerts };
 }
 
