@@ -11,7 +11,6 @@ const NOW = new Date("2025-11-22T12:00:00Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
 
 describe("SPF", () => {
-  // The example from the spec: 3 top-level lookups, Google adds 3 nested, SendGrid adds n.
   const resolver = fakeResolver({
     txt: {
       "example.com": [["v=spf1 include:_spf.google.com include:sendgrid.net mx -all"], ["google-site-verification=x"]],

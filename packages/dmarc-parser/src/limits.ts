@@ -1,11 +1,8 @@
 export type Limits = {
-  /** Largest compressed attachment accepted, in bytes. */
   maxAttachmentBytes: number;
-  /** Decompression stops once this many bytes have been produced. */
   maxDecompressedBytes: number;
   /** Deepest XML nesting accepted. The aggregate schema needs 5. */
   maxXmlDepth: number;
-  /** Most <record> elements accepted in one report. */
   maxRecords: number;
 };
 

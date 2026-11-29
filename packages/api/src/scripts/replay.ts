@@ -1,5 +1,3 @@
-// Posts a report fixture to the local inbound hook as if Resend had received it.
-//   pnpm --filter @rua/api replay google.xml.gz --domain <domain id>
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir } from "node:fs/promises";

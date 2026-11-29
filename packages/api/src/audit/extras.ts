@@ -6,7 +6,6 @@ export type FetchText = (url: string) => Promise<string | null>;
 const txtAt = async (resolver: Resolver, host: string, prefix: RegExp) =>
   (await orEmpty(resolver.resolveTxt(host))).map((c) => c.join("")).find((t) => prefix.test(t)) ?? null;
 
-/** MTA-STS (RFC 8461), TLS-RPT (RFC 8460) and BIMI. All advisory. */
 export async function auditExtras(resolver: Resolver, fetchText: FetchText, name: string, policy: string | null) {
   const findings: Finding[] = [];
 

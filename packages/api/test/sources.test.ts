@@ -14,7 +14,6 @@ const resolver = fakeResolver({
   ptr: {
     "209.85.220.41": ["mail-sor-f41.google.com"],
     "209.85.220.69": ["mail-sor-f69.google.com"],
-    // Anyone can publish a PTR. This one claims Google and does not resolve back.
     "45.33.12.9": ["mail.google.com"],
   },
   a: {
@@ -67,7 +66,6 @@ test("sources are enriched, labelled and listed", async () => {
     aligned: 400,
     spoofing: false,
   });
-  // DKIM aligned, SPF did not: still aligned for DMARC.
   expect(byIp["209.85.220.69"].classification).toBe("aligned_sender");
   expect(byIp["45.33.12.9"]).toMatchObject({ classification: "unknown", spoofing: true, ptrConfirmed: false });
 
@@ -119,7 +117,6 @@ test("a late or replayed report is classified on its own window, not the wall cl
   const me = newAccount();
   const domain = await verifiedDomainFor(client, deps, me, "late.test");
   const reportId = await ingest(me, domain.id, "google.xml.gz", "em_late");
-  // The fixture is from 2025-11-10; whatever today is, the window ends at the report.
   const asOf = await reportEnd(db.workerDb, reportId);
   const change = await classifySource(deps, { domainId: domain.id, accountId: me }, "209.85.220.41", asOf);
   expect(change).toMatchObject({ classification: "aligned_sender", messages: 400 });

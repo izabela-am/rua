@@ -58,7 +58,6 @@ jobs:
       - run: terraform fmt -check -recursive
       - run: terraform init -backend=false -input=false
       - run: terraform validate
-      # Plan needs the zone and a token; it runs only where the secrets exist.
       - name: terraform plan
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         run: |

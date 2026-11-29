@@ -1,5 +1,3 @@
-// Downloads the iptoasn.com combined IPv4+IPv6 dataset (public domain, updated hourly).
-//   pnpm --filter @rua/api fetch-asn
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 

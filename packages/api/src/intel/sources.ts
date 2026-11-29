@@ -49,10 +49,6 @@ export async function alignmentStats(db: Db, domainId: string, ip: string, since
   return row!;
 }
 
-/**
- * Enriches and labels one source IP of a domain and records what changed.
- * asOf is the end of the report being processed; the 30-day window ends there.
- */
 export async function classifySource(
   deps: EnrichDeps,
   ev: { domainId: string; accountId: string },

@@ -12,7 +12,6 @@ const schema = z.object({
   REPORTS_DOMAIN: z.string().min(1),
   RESEND_API_KEY: z.string().optional(),
   RESEND_INBOUND_SECRET: z.string().min(1),
-  // Development without Resend or Supabase Storage: attachments and raw reports live on disk.
   LOCAL_DATA_DIR: z.string().default(".local"),
   ALERT_FROM: z.string().default("Rua <alerts@example.net>"),
 });

@@ -7,7 +7,6 @@ import type { RawStore } from "./lib/storage.js";
 
 export type IngestDeps = { workerDb: Db; mail: InboundMail; store: RawStore };
 
-/** Maps a recipient list to the domain that owns the report address. */
 export async function domainForRecipients(db: Db, recipients: string[], reportsDomain: string) {
   const suffix = `@${reportsDomain.toLowerCase()}`;
   for (const r of recipients) {
@@ -23,7 +22,6 @@ export async function domainForRecipients(db: Db, recipients: string[], reportsD
   return null;
 }
 
-/** Downloads the report attachment and keeps the raw bytes. Returns the object key, or null if the email has none. */
 export async function storeAttachment(deps: IngestDeps, ev: { domainId: string; emailId: string }) {
   const att = await deps.mail.reportAttachment(ev.emailId);
   if (!att) return null;
@@ -32,10 +30,6 @@ export async function storeAttachment(deps: IngestDeps, ev: { domainId: string; 
   return key;
 }
 
-/**
- * Parses a stored report and writes it. A report already seen for the same
- * (domain, reporter, report id) is a no-op, so redelivery and replay are safe.
- */
 export async function ingestStored(deps: IngestDeps, ev: { domainId: string; accountId: string; key: string }) {
   const raw = await deps.store.get(ev.key);
   const report = parseAggregateReport(decompress(raw));

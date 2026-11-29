@@ -57,7 +57,6 @@ export function parseAsnTsv(text: string): AsnTable {
 
 let loaded: AsnTable | undefined;
 
-/** Loads the full dataset if fetched, else the bundled sample. Once per process. */
 export function asnTable(): AsnTable {
   if (loaded) return loaded;
   const full = `${DATA}ip2asn-combined.tsv.gz`;

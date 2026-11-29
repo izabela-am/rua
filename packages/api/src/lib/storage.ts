@@ -29,7 +29,6 @@ export function supabaseStore(url: string, serviceRoleKey: string, bucket = "rep
   };
 }
 
-/** Local directory store for development and tests. */
 export function fsStore(root: string): RawStore {
   const path = (key: string) => {
     const p = normalize(join(root, key));

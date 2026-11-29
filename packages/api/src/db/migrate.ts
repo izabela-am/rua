@@ -4,7 +4,6 @@ import postgres from "postgres";
 
 const dir = fileURLToPath(new URL("../../migrations/", import.meta.url));
 
-/** Applies migrations/*.sql in name order, each once, each in its own transaction. */
 export async function migrate(url: string, log: (m: string) => void = console.log) {
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {

@@ -7,7 +7,6 @@ export function signAlert(secret: string, body: string, now = Date.now()) {
   return `t=${t},v1=${v1}`;
 }
 
-/** The receiver side. Copied verbatim into the README for tenants. */
 export function verifyAlert(secret: string, body: string, header: string, now = Date.now(), toleranceSec = 300) {
   const parts = Object.fromEntries(header.split(",").map((p) => p.split("=", 2) as [string, string]));
   const t = Number(parts.t);

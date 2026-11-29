@@ -5,7 +5,6 @@ import { DEFAULT_LIMITS } from "@rua/dmarc-parser";
 
 export type Attachment = { id: string; filename: string; contentType: string; bytes: Uint8Array };
 
-/** Fetches the report attachment of a received email. */
 export type InboundMail = {
   reportAttachment(emailId: string): Promise<Attachment | null>;
 };

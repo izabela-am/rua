@@ -140,10 +140,8 @@ test("tenant Resend events become daily delivery counts", async () => {
   expect((await post("email.delivered", "hi@sends.test")).status).toBe(204);
   expect((await post("email.bounced", "hi@sends.test")).status).toBe(204);
   expect((await post("email.complained", "hi@sends.test")).status).toBe(204);
-  // Not counted: another sender domain, an event type Rua ignores.
   expect((await post("email.delivered", "hi@other.test")).status).toBe(204);
   expect((await post("email.opened", "hi@sends.test")).status).toBe(204);
-  // Rejected: wrong secret, unknown connection.
   const wrong = `whsec_${Buffer.from("someone-else").toString("base64")}`;
   expect((await post("email.delivered", "hi@sends.test", wrong)).status).toBe(400);
   expect((await post("email.delivered", "hi@sends.test", secret, "00000000-0000-0000-0000-000000000000")).status).toBe(404);

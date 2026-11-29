@@ -74,7 +74,6 @@ export function sourceRoutes(deps: Deps) {
     });
   });
 
-  /** Daily volume by label and the aligned share, for the two Sources charts. */
   app.get("/domains/:id/charts", async (c) => {
     const q = window.safeParse(c.req.query());
     if (!q.success) return c.json({ error: "invalid_query" }, 400);

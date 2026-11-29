@@ -11,11 +11,6 @@ export const INTEL_TTL_DAYS = 30;
 export type Intel = typeof ipIntel.$inferSelect;
 export type EnrichDeps = { workerDb: Db; resolver: Resolver; asn: AsnTable; providers: Providers };
 
-/**
- * Returns cached intel for an IP, refreshing it when older than 30 days.
- * The only names resolved are PTRs of report source IPs and the forward lookup
- * that confirms them; nothing a tenant controls.
- */
 export async function intelFor(deps: EnrichDeps, ip: string, now = new Date()): Promise<Intel> {
   const [cached] = await deps.workerDb.select().from(ipIntel).where(eq(ipIntel.ip, ip));
   if (cached && now.getTime() - cached.refreshedAt.getTime() < INTEL_TTL_DAYS * 86_400_000) return cached;

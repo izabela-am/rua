@@ -26,7 +26,6 @@ export function present(d: DomainRow, reportsDomain: string) {
   };
 }
 
-/** Creates the account row on first use and keeps its email current for alert mail. */
 export async function ensureAccount(tx: Tx, accountId: string, email?: string) {
   await tx
     .insert(accounts)

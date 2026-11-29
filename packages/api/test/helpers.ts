@@ -52,7 +52,6 @@ export async function tokenFor(accountId: string) {
 
 export const newAccount = () => randomUUID();
 
-/** A resolver backed by a map. Unknown names fail with ENOTFOUND, as the real one does. */
 export function fakeResolver(records: {
   txt?: Record<string, string[][]>;
   ptr?: Record<string, string[]>;
@@ -102,7 +101,6 @@ export const FIXTURE_NOW = new Date("2025-11-11T12:00:00Z");
 export const fixture = (name: string) =>
   new Uint8Array(readFileSync(new URL(`../../dmarc-parser/fixtures/${name}`, import.meta.url)));
 
-/** Records sent events instead of calling Inngest. */
 export function eventRecorder() {
   const sent: Array<{ name: string; id?: string; data: Record<string, unknown> }> = [];
   return {
@@ -113,7 +111,6 @@ export function eventRecorder() {
   };
 }
 
-/** Attachments keyed by email id. */
 export function fakeMail(byEmail: Record<string, Uint8Array> = {}): InboundMail & { byEmail: typeof byEmail } {
   return {
     byEmail,
@@ -182,7 +179,6 @@ export function testClient(deps: Deps) {
   };
 }
 
-/** Creates and verifies a domain for an account through the API. */
 export async function verifiedDomainFor(client: ReturnType<typeof testClient>, deps: Deps, accountId: string, name: string) {
   const created = await client.call(accountId, "POST", "/api/domains", { name });
   const resolver = deps.resolver as ReturnType<typeof fakeResolver>;

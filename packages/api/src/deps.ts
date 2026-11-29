@@ -12,7 +12,6 @@ import type { InboundMail } from "./lib/inbound.js";
 import type { RawStore } from "./lib/storage.js";
 import type { VerifyWebhook } from "./routes/hooks.js";
 
-/** Everything the app talks to. server.ts builds the real ones; tests build fakes. */
 export type Deps = {
   appDb: Db;
   workerDb: Db;
@@ -25,12 +24,10 @@ export type Deps = {
   store: RawStore;
   asn: AsnTable;
   providers: Providers;
-  /** Clock for time windows. Tests pin it to the fixture dates. */
   now: () => Date;
   keyring: Keyring;
   mailer: Mailer;
   postWebhook: PostWebhook;
-  /** Verifies a tenant Resend event with that tenant's signing secret. */
   verifyTenant: (secret: string) => VerifyWebhook;
   publicUrl: string;
   /** Fetches small public text files (MTA-STS policies) through the SSRF guard. */

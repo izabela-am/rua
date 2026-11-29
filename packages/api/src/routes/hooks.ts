@@ -19,7 +19,6 @@ type Received = { type: string; data?: { email_id?: string; to?: string[]; recei
 export function hookRoutes(deps: Deps) {
   const app = new Hono();
 
-  // Verify, resolve the domain, emit, return. Anything slow happens in Inngest.
   app.post("/resend/inbound", async (c) => {
     const body = await c.req.text();
     let event: Received;
@@ -48,7 +47,6 @@ export function hookRoutes(deps: Deps) {
     return c.json({ ok: true });
   });
 
-  // Delivery events from a tenant's own Resend account.
   app.post("/resend/tenant/:id", async (c) => {
     const id = c.req.param("id");
     if (!/^[0-9a-f-]{36}$/i.test(id)) return c.json({ error: "not_found" }, 404);

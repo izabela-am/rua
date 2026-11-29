@@ -95,7 +95,6 @@ export function createFunctions(deps: FunctionDeps) {
     },
   );
 
-  // One run per alert. Store first, then each channel in its own retried step.
   const raiseAlert = inngest.createFunction(
     { id: "raise-alert", retries: 5, triggers: [events.alertRaise] },
     async ({ event, step }) => {
@@ -109,8 +108,6 @@ export function createFunctions(deps: FunctionDeps) {
     },
   );
 
-  // Once a day: fan out one audit per verified domain, expire raw objects.
-  // The daily reads and writes also keep a free Supabase project from pausing.
   const daily = inngest.createFunction({ id: "daily", triggers: [cron("TZ=UTC 0 6 * * *")] }, async ({ step }) => {
     const list = await step.run("list-domains", () =>
       deps.workerDb.select({ domainId: domains.id, accountId: domains.accountId }).from(domains).where(isNotNull(domains.verifiedAt)),

@@ -21,7 +21,6 @@ export type AlertRequest = {
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
-/** Turns classification results into alerts: a source seen for the first time, or a source that starts spoofing. */
 export function alertsFromChanges(ev: { domainId: string; accountId: string }, changes: SourceChange[], now = new Date()): AlertRequest[] {
   const out: AlertRequest[] = [];
   for (const c of changes) {

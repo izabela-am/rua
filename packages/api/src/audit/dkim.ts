@@ -2,7 +2,6 @@ import { createPublicKey } from "node:crypto";
 import type { Finding } from "../db/schema.js";
 import { orEmpty, type Resolver } from "../lib/dns.js";
 
-/** Bits in a DKIM p= key, or null when it is not a parseable RSA or Ed25519 key. */
 export function keyBits(p: string, k = "rsa"): number | null {
   try {
     if (k.toLowerCase() === "ed25519") return 256;

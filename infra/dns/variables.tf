@@ -16,11 +16,11 @@ variable "app_host" {
 variable "resend_sending" {
   description = "Resend sending records for var.domain, copied from the Resend dashboard (Domains > DNS records)."
   type = object({
-    dkim_name     = string # resend._domainkey
-    dkim_value    = string # p=MIGfMA0...
-    send_mx_name  = string # send
-    send_mx_value = string # feedback-smtp.us-east-1.amazonses.com
-    send_spf      = string # v=spf1 include:amazonses.com ~all
+    dkim_name     = string
+    dkim_value    = string
+    send_mx_name  = string
+    send_mx_value = string
+    send_spf      = string
   })
 }
 
@@ -32,7 +32,7 @@ variable "resend_inbound_mx" {
 variable "rua_self" {
   description = "Rua's own first domain: the report local part and verify token issued for var.domain by Rua itself."
   type = object({
-    local_part   = string # d-7f3k9a2mq4xz
+    local_part   = string
     verify_token = string
   })
   default = null

@@ -3,7 +3,6 @@ import { orEmpty, type Resolver } from "../lib/dns.js";
 
 export type DmarcTags = Record<string, string>;
 
-/** Parses "v=DMARC1; p=none; rua=mailto:a@b" into tags. Returns null when v=DMARC1 is not the first tag. */
 export function parseDmarc(record: string): DmarcTags | null {
   const tags: DmarcTags = {};
   const parts = record.split(";").map((p) => p.trim()).filter(Boolean);
@@ -20,7 +19,6 @@ export type DmarcContext = {
   ruaAddress: string;
   /** Header-from domains seen in reports that are subdomains of this domain. */
   subdomainsSeen: string[];
-  /** True when some aligned mail aligned only under relaxed rules (DKIM or SPF domain is a parent or child, not equal). */
   relaxedOnlySenders: boolean;
 };
 

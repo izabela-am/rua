@@ -8,7 +8,6 @@ import { withTenant } from "../db/tenant.js";
 import type { Deps } from "../deps.js";
 import { getDomain } from "./domains.js";
 
-/** Loads a domain the caller owns and has verified; data stays hidden until the TXT check passes. */
 export async function verifiedDomain(tx: Tx, id: string) {
   const d = await getDomain(tx, id);
   if (!d) return { ok: false as const, error: "not_found", status: 404 as const };

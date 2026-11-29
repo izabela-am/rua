@@ -24,5 +24,4 @@ export const inngest = new Inngest({ id: "rua" });
 
 export type Payload = { [K in keyof Events]: { name: K; data: Events[K]; id?: string } }[keyof Events];
 
-/** The one thing handlers need from Inngest. Tests pass a recorder. */
 export type EventSink = { send(events: Payload | Payload[]): Promise<unknown> };

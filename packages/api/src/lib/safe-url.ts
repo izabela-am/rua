@@ -3,7 +3,6 @@ import { BlockList, isIP } from "node:net";
 import { ipToBigInt } from "../intel/ip.js";
 import { orEmpty, type Resolver } from "./dns.js";
 
-// Everything that is not public unicast address space.
 const blocked = new BlockList();
 for (const [net, bits] of [
   ["0.0.0.0", 8],
@@ -135,7 +134,6 @@ export function pinnedFetchText(resolver: Resolver) {
 }
 export type PostWebhook = (raw: string, body: string, headers: Record<string, string>) => Promise<PostResult>;
 
-/** POSTs to a checked URL, connecting to the pinned address. No redirects, 5 s timeout. */
 export function pinnedPoster(resolver: Resolver): PostWebhook {
   return async (raw, body, headers) => {
     const { url, address, family } = await resolveSafeUrl(resolver, raw);

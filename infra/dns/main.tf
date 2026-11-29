@@ -3,7 +3,6 @@ locals {
   rua     = var.rua_self == null ? "" : "; rua=mailto:${var.rua_self.local_part}@${local.reports}"
 }
 
-# Dashboard and API.
 resource "cloudflare_dns_record" "app" {
   zone_id = var.zone_id
   name    = "rua.${var.domain}"
@@ -13,7 +12,6 @@ resource "cloudflare_dns_record" "app" {
   ttl     = 300
 }
 
-# Outbound mail through Resend: magic links and alerts.
 resource "cloudflare_dns_record" "resend_dkim" {
   zone_id = var.zone_id
   name    = "${var.resend_sending.dkim_name}.${var.domain}"
@@ -39,7 +37,6 @@ resource "cloudflare_dns_record" "resend_send_spf" {
   ttl     = 3600
 }
 
-# Inbound report mail. Every d-<random>@reports.<domain> lands in Resend.
 resource "cloudflare_dns_record" "reports_mx" {
   zone_id  = var.zone_id
   name     = local.reports
@@ -58,7 +55,6 @@ resource "cloudflare_dns_record" "apex_spf" {
   ttl     = 3600
 }
 
-# Rua reports on its own domain.
 resource "cloudflare_dns_record" "dmarc" {
   zone_id = var.zone_id
   name    = "_dmarc.${var.domain}"

@@ -11,7 +11,6 @@ export type AuditDeps = { workerDb: Db; resolver: Resolver; fetchText: FetchText
 
 const since = (now: Date) => new Date(now.getTime() - 30 * 86_400_000).toISOString();
 
-/** What reports tell the auditor about a domain: DKIM selectors, subdomains, relaxed-only alignment. */
 export async function reportContext(db: Db, domainId: string, name: string, now: Date) {
   const selectors = await db.execute<{ selector: string }>(sql`
     select distinct a->>'selector' as selector
@@ -63,7 +62,6 @@ export async function runAudit(
 
 export const findingKey = (f: Pick<Finding, "code" | "selector">) => `${f.code}:${f.selector ?? ""}`;
 
-/** Stores a snapshot and returns the findings that were not in the previous one. */
 export async function saveSnapshot(
   db: Db,
   domain: { id: string; accountId: string },
@@ -84,7 +82,6 @@ export async function saveSnapshot(
   return { snapshotId: row!.id, newFindings: audit.findings.filter((f) => !before.has(findingKey(f))), first: !previous };
 }
 
-/** Walks snapshots oldest first and lists when each finding appeared and cleared. */
 export function findingHistory(snapshots: Array<{ takenAt: Date; findings: Finding[] }>) {
   const events: Array<{ code: string; selector?: string; change: "appeared" | "cleared"; at: Date }> = [];
   let open = new Map<string, Finding>();

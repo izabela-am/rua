@@ -4,7 +4,6 @@ import { orEmpty, type Resolver } from "../lib/dns.js";
 export const SPF_LOOKUP_LIMIT = 10;
 export const SPF_VOID_LIMIT = 2;
 
-/** SPF records published at a name: TXT strings starting with v=spf1, chunks joined. */
 export async function spfRecords(resolver: Resolver, name: string): Promise<string[]> {
   const txt = await orEmpty(resolver.resolveTxt(name));
   return txt.map((c) => c.join("")).filter((t) => /^v=spf1(\s|$)/i.test(t));

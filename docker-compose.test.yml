@@ -1,5 +1,3 @@
-# Plain Postgres for integration tests. `supabase start` works too; point
-# TEST_DATABASE_URL at its database instead.
 services:
   postgres:
     image: postgres:16-alpine

@@ -77,8 +77,6 @@ describe("hostile input", () => {
   });
 
   test("gzip bomb stops at the decompressed cap", () => {
-    // 1 GB of zeros compresses to about 1 MB; build a smaller bomb against a smaller cap
-    // so the test stays fast, then check the default cap rejects a 60 MB one.
     const bomb = gzipSync(new Uint8Array(60 * 1024 * 1024));
     expect(bomb.byteLength).toBeLessThan(1024 * 1024);
     expectCode(() => decompress(bomb), "too_large");

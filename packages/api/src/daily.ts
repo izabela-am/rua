@@ -13,10 +13,6 @@ export const RAW_RETENTION_DAYS = 30;
 type DomainRow = typeof domains.$inferSelect;
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
-/**
- * Re-checks the ownership TXT. A domain whose record is gone loses its
- * verified status, so its data is hidden until the owner proves it again.
- */
 export async function checkOwnership(deps: { workerDb: Db; resolver: Resolver }, d: DomainRow, now: Date) {
   const { found } = await txtMatches(deps, d.name, d.verifyToken);
   if (found) {
@@ -34,7 +30,6 @@ export async function checkOwnership(deps: { workerDb: Db; resolver: Resolver },
   return { verified: false as const, alert };
 }
 
-/** Audits one domain, stores a snapshot, and returns alerts for new findings. */
 export async function auditDomain(deps: AuditDeps, d: DomainRow, reportsDomain: string, now: Date) {
   const rua = `${d.ruaLocalPart}@${reportsDomain}`;
   const audit = await runAudit(deps, { id: d.id, name: d.name, rua }, now);
@@ -57,7 +52,6 @@ export async function auditDomain(deps: AuditDeps, d: DomainRow, reportsDomain: 
   return { snapshotId, findings: audit.findings.length, alerts };
 }
 
-/** Deletes raw report objects past retention. Parsed rows stay. */
 export async function expireRaw(deps: { workerDb: Db; store: RawStore }, now: Date, batch = 500) {
   const cutoff = new Date(now.getTime() - RAW_RETENTION_DAYS * 86_400_000);
   const rows = await deps.workerDb

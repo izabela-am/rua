@@ -61,7 +61,6 @@ test("a report becomes rows, once", async () => {
   const me = newAccount();
   const domain = await verifiedDomainFor(client, deps, me, "example.com");
 
-  // Routed by the address; the display name and case do not matter.
   const res = await inbound([`DMARC <${domain.rua.toUpperCase()}>`], "em_google");
   expect(res.status).toBe(200);
   expect(events.sent.at(-1)).toEqual({
@@ -92,7 +91,6 @@ test("a report becomes rows, once", async () => {
     headerFrom: "example.com",
   });
 
-  // Another tenant sees nothing.
   const other = newAccount();
   expect((await client.call(other, "GET", `/api/domains/${domain.id}/reports`)).status).toBe(404);
   expect((await client.call(other, "GET", `/api/reports/${list.body.reports[0].id}/records`)).status).toBe(404);
@@ -104,7 +102,6 @@ test("the domain in the report body does not choose the tenant", async () => {
   const victimDomain = await verifiedDomainFor(client, deps, victim, "victim.test");
   const attackerDomain = await verifiedDomainFor(client, deps, attacker, "attacker.test");
 
-  // A report that claims to be about victim.test, sent to the attacker's address.
   const xml = new TextDecoder().decode(fixture("yahoo.xml")).replaceAll("example.com", "victim.test");
   mail.byEmail.em_claim = gzipSync(xml);
   const key = await storeAttachment(deps, { domainId: attackerDomain.id, emailId: "em_claim" });

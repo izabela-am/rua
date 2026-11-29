@@ -1,12 +1,5 @@
-# Curated sending providers, matched by ASN or by PTR suffix (first match wins).
-#
-# forwarder: true marks mailbox providers whose infrastructure forwards mail
-# for users (auto-forwarding, Groups, aliases). Forwarding keeps the original
-# header From and breaks SPF, so an unaligned source at one of these is most
-# likely a forward, not a spoofer. ESPs are not forwarders: unaligned mail from
-# an ESP is a misconfigured sender or someone else's account.
-#
-# Small on purpose. Add an entry only when a real report needs it.
+# The first matching PTR suffix takes precedence over an ASN match.
+# Set forwarder for providers that forward third-party mail, including aliases and mailing lists.
 providers:
   - name: Google Workspace
     forwarder: true

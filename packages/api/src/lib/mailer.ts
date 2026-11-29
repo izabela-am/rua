@@ -13,7 +13,6 @@ export function resendMailer(resend: Resend, from: string): Mailer {
   };
 }
 
-/** Development: alerts go to the log. */
 export const logMailer: Mailer = {
   async send(mail) {
     log.info("mail (not sent)", mail);

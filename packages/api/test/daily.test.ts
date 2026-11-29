@@ -133,14 +133,12 @@ test("the first audit is a baseline; later new findings raise alerts", async () 
   const first = await auditDomain(deps, row, REPORTS_DOMAIN, FIXTURE_NOW);
   expect(first.alerts.filter((a) => a.kind === "audit_finding")).toEqual([]);
 
-  // Someone adds +all.
   resolver.records.txt!["audited.test"] = [["v=spf1 include:_spf.google.com +all"]];
   const second = await auditDomain(deps, row, REPORTS_DOMAIN, new Date(FIXTURE_NOW.getTime() + 86_400_000));
   expect(second.alerts.map((a) => [a.kind, a.payload.code])).toEqual([["audit_finding", "spf_plus_all"]]);
 
   const audit = await client.call(me, "GET", `/api/domains/${domain.id}/audit`);
   expect(audit.body.records.spf).toBe("v=spf1 include:_spf.google.com +all");
-  // DKIM selector "google" came from the report and has no key published here.
   expect(audit.body.findings.map((f: { code: string }) => f.code)).toEqual(
     expect.arrayContaining(["spf_plus_all", "dmarc_p_none", "dkim_missing", "mta_sts_missing", "tls_rpt_missing"]),
   );
