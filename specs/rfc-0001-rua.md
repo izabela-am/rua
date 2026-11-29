@@ -1,7 +1,5 @@
 # RFC 0001 — Rua, a shared DMARC reporting service
 
-Draft for review · Design baseline `588533e`
-
 Give each domain its own report address and run one shared service that turns DMARC reports into a sender history, alerts, and a policy recommendation. One operator should be able to run Rua for a handful of domain owners on free-tier infrastructure. Review whether that scale justifies running report jobs alongside the dashboard and whether 30 days gives owners enough time to investigate an original attachment.
 
 ## What a domain owner gets
